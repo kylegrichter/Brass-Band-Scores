@@ -24,7 +24,7 @@
     margin: 0; background: var(--bg); color: var(--ink);
     font: 1rem/1.5 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 
   /* The five brass lines are a music staff. */
   header {
@@ -65,8 +65,10 @@
   .toggle svg { flex: none; width: 14px; height: 14px; fill: var(--brass); transition: transform .15s; }
   .toggle[aria-expanded=true] svg { transform: rotate(90deg); }
   @media (prefers-reduced-motion: reduce) { .toggle svg { transition: none; } }
-  .panel { padding: 0 8px 18px; }
-  .panel iframe { display: block; width: 100%; height: 394px; border: 0; border-radius: 6px; background: var(--card); }
+  .panel { padding: 0 8px 18px; container-type: inline-size; }
+  /* Player size: a full letter page plus controls, but never taller than 88% of the
+     screen. Raise 88svh for a taller player. The embed code's own size is ignored. */
+  .panel iframe { display: block; width: 100%; height: max(394px, min(88svh, 129.4cqw + 110px)); border: 0; border-radius: 6px; background: var(--card); }
   .links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 8px; color: var(--muted); }
   a, .linkbtn { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
   .linkbtn { background: none; border: 0; padding: 6px 0; cursor: pointer; }
@@ -307,7 +309,7 @@ function row(song) {
     links.append(el("button", { className: "linkbtn", textContent: "Copy link to this score", onclick: () => copyLink(id) }));
     panel.append(frame, links);
   };
-  toggle.onclick = () => { open.has(id) ? open.delete(id) : open.add(id); sync(); };
+  toggle.onclick = () => { open.has(id) ? open.delete(id) : open.add(id); sync(); if (open.has(id)) li.scrollIntoView({ block: "start" }); };
   sync();
 
   const li = el("li", { id: "score-" + id }, toggle, panel);
