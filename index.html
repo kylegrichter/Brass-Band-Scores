@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brass Band Scores</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f3f5f8; --card: #ffffff; --ink: #15213a; --muted: #56627a;
+    --line: #d3dae5; --brass: #b07a10; --navy: #15264a; --focus: #2563c9;
+    --danger: #a92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1526; --card: #17213a; --ink: #e9eef8; --muted: #a3afc6;
+      --line: #2c3a59; --brass: #e3b04b; --navy: #0a1020; --focus: #8ab4ff;
+      --danger: #ff9b9b;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 1rem/1.5 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+
+  /* The five brass lines are a music staff. */
+  header {
+    background: var(--navy); color: #fff; padding: 40px 0 0;
+  }
+  h1 { margin: 0 0 20px; font-size: clamp(1.8rem, 6vw, 2.9rem); line-height: 1.1; font-weight: 700; overflow-wrap: anywhere; }
+  .staff { height: 33px; background: repeating-linear-gradient(#d9a53c 0 1px, transparent 1px 8px); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 20px 0 12px; }
+  .toolbar label { display: flex; align-items: center; gap: 8px; }
+  #count { color: var(--muted); }
+
+  button, select, input, textarea { font: inherit; color: inherit; }
+  select, input:not([type=checkbox]), textarea {
+    background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 42px;
+  }
+  textarea, .field input { width: 100%; }
+  .btn {
+    background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 14px; min-height: 42px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--brass); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.main { background: var(--brass); border-color: var(--brass); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .btn.main { color: #15213a; } }
+  .btn.danger { color: var(--danger); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  #list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  #list li { border-bottom: 1px solid var(--line); }
+  .toggle {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: none; border: 0; padding: 16px 8px; cursor: pointer;
+    font-size: 1.15rem; font-weight: 600;
+  }
+  .toggle:hover { background: var(--card); }
+  .toggle span { min-width: 0; overflow-wrap: anywhere; }
+  .toggle svg { flex: none; width: 14px; height: 14px; fill: var(--brass); transition: transform .15s; }
+  .toggle[aria-expanded=true] svg { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .toggle svg { transition: none; } }
+  .panel { padding: 0 8px 18px; }
+  .panel iframe { display: block; width: 100%; height: 394px; border: 0; border-radius: 6px; background: var(--card); }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 8px; color: var(--muted); }
+  a, .linkbtn { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .linkbtn { background: none; border: 0; padding: 6px 0; cursor: pointer; }
+
+  .row-edit { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px 16px; }
+  .row-edit input { flex: 1 1 220px; min-width: 0; }
+
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px; margin: 16px 0; }
+  .box h2 { margin: 0 0 6px; font-size: 1.15rem; }
+  .box p { margin: 0 0 12px; color: var(--muted); }
+  .field { display: block; margin-bottom: 12px; }
+  .field > span { display: block; font-weight: 600; margin-bottom: 4px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .check { display: flex; gap: 8px; align-items: baseline; margin-bottom: 14px; }
+  .empty { padding: 28px 8px; color: var(--muted); }
+
+  #draft { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-left: 4px solid var(--brass); }
+  dialog { width: min(520px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); padding: 22px; }
+  dialog::backdrop { background: rgb(5 10 25 / .6); }
+  dialog h2 { margin: 0 0 6px; font-size: 1.3rem; }
+  dialog p { color: var(--muted); margin: 0 0 14px; }
+  dialog input:not([type=checkbox]) { background: var(--bg); }
+  .error { color: var(--danger) !important; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100% - 32px);
+    background: #0a1020; color: #fff; border: 1px solid #45557a; border-radius: 8px; padding: 10px 16px;
+  }
+  footer { padding: 24px 0 90px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap"><h1 id="heading">Brass Band Scores</h1></div>
+  <div class="staff"></div>
+</header>
+
+<main class="wrap">
+  <div id="draft" class="box" hidden>
+    <span>You have changes that only you can see.</span>
+    <span class="actions">
+      <button class="btn" id="discard">Discard</button>
+      <button class="btn main" id="openPublish">Publish</button>
+    </span>
+  </div>
+
+  <section id="editor" class="box" hidden>
+    <label class="field"><span>Page title</span><input id="pageTitle" maxlength="120"></label>
+    <form id="addForm">
+      <label class="field"><span>Add scores</span>
+        <textarea id="embed" rows="4" spellcheck="false" placeholder="Paste a MuseScore embed code. You can paste several at once."></textarea></label>
+      <p id="addError" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="btn main">Add to list</button>
+        <button class="btn" type="button" id="download">Download songs.json</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="toolbar">
+    <span id="count"></span>
+    <label>Sort
+      <select id="sort">
+        <option value="custom">Set order</option>
+        <option value="az">Title A–Z</option>
+        <option value="za">Title Z–A</option>
+        <option value="new">Newest first</option>
+      </select>
+    </label>
+  </div>
+
+  <ul id="list"></ul>
+  <footer><button class="linkbtn" id="editToggle">Edit list</button></footer>
+</main>
+
+<dialog id="publishDialog" aria-labelledby="pubHead">
+  <form id="publishForm">
+    <h2 id="pubHead">Publish to GitHub</h2>
+    <p>Saves the list to your repository so everyone with the link sees it.</p>
+    <label class="field"><span>Repository</span><input id="repo" required placeholder="username/repository" pattern="[^\/\s]+\/[^\/\s]+" autocapitalize="off" spellcheck="false"></label>
+    <label class="field"><span>File path</span><input id="path" required autocapitalize="off" spellcheck="false"></label>
+    <label class="field"><span>Access token</span><input id="token" type="password" required autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="remember"> <span>Remember the token in this browser (skip this on a shared computer)</span></label>
+    <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token</a> limited to this one repository, with Contents set to Read and write.</p>
+    <p id="pubError" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn main" id="pubGo">Publish</button>
+      <button class="btn" type="button" id="pubCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden><span></span><button class="linkbtn" hidden>Undo</button></div>
+
+<script>
+"use strict";
+// Used only until songs.json exists in the repository.
+const STARTER = {
+  title: "Brass Band Scores",
+  songs: [{
+    title: "Skyfall - Brass Band",
+    by: "Kyle G Richter",
+    src: "https://musescore.com/user/19363176/scores/42397953/s/r739QL/embed",
+    link: "https://musescore.com/user/19363176/scores/42397953/s/-pfebq",
+    added: 0
+  }]
+};
+
+const $ = id => document.getElementById(id);
+const KEY = "scores:" + location.pathname.replace(/index\.html$/, "") + ":";
+const store = {
+  get(k, area = "localStorage") { try { return JSON.parse(window[area].getItem(KEY + k)); } catch { return null; } },
+  set(k, v, area = "localStorage") { try { window[area].setItem(KEY + k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k, area = "localStorage") { try { window[area].removeItem(KEY + k); } catch {} }
+};
+
+let data = STARTER;      // what is on screen
+let live = null;         // what the site last served
+let draft = null;        // { data, base, publishedAt }
+let editing = false;
+let sort = store.get("sort") || "custom";
+const open = new Set();
+
+/* ---------- reading and checking data ---------- */
+
+function museUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" && /(^|\.)musescore\.com$/.test(u.hostname) ? u : null;
+  } catch { return null; }
+}
+function embedId(src) {
+  const u = museUrl(src);
+  const m = u && u.pathname.match(/\/scores\/(\d+)(?:\/s\/[\w-]+)?\/embed\/?$/);
+  return m ? m[1] : null;
+}
+function clean(raw) {
+  const seen = new Set(), songs = [];
+  for (const s of Array.isArray(raw?.songs) ? raw.songs : []) {
+    const id = embedId(s?.src);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    songs.push({
+      title: String(s.title || "Untitled score"), by: String(s.by || ""), src: s.src,
+      link: museUrl(s.link) ? s.link : "", added: Number(s.added) || 0
+    });
+  }
+  return { title: String(raw?.title || STARTER.title), songs };
+}
+const text = d => JSON.stringify(d, null, 2) + "\n";
+
+function parseEmbeds(input) {
+  const found = [];
+  const bare = input.trim().split(/\s+/);
+  if (bare.every(embedId)) {
+    return bare.map(src => ({ title: "Untitled score", by: "", src, link: "" }));
+  }
+  const doc = new DOMParser().parseFromString(input, "text/html");
+  let current = null;
+  for (const el of doc.querySelectorAll("iframe, a")) {
+    if (el.tagName === "IFRAME") {
+      const src = el.getAttribute("src") || "";
+      current = embedId(src) ? { title: "Untitled score", by: "", src, link: "" } : null;
+      if (current) found.push(current);
+    } else if (current) {
+      const href = el.getAttribute("href") || "", label = el.textContent.trim();
+      if (!museUrl(href)) continue;
+      if (/\/scores\/\d+/.test(href)) {
+        current.link = href;
+        current.title = label.replace(/\.(musicxml|mxl|xml|mscz|mscx|midi?)$/i, "") || current.title;
+      } else current.by = label;
+    }
+  }
+  return found;
+}
+
+/* ---------- saving ---------- */
+
+function changed() {
+  draft = { data, base: draft ? draft.base : (live ? text(live) : null), publishedAt: 0 };
+  if (!store.set("draft", draft)) toast("This browser is blocking storage. Publish before you close the page.");
+  showDraft();
+}
+function showDraft() { $("draft").hidden = !(draft && !draft.publishedAt); }
+
+/* ---------- drawing the list ---------- */
+
+function sorted() {
+  const s = [...data.songs];
+  const az = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" });
+  if (sort === "az") s.sort(az);
+  if (sort === "za") s.sort((a, b) => az(b, a));
+  if (sort === "new") s.sort((a, b) => b.added - a.added);
+  return s;
+}
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+}
+
+function render() {
+  $("heading").textContent = document.title = data.title;
+  $("count").textContent = data.songs.length + (data.songs.length === 1 ? " score" : " scores");
+  $("sort").value = sort;
+  $("editor").hidden = !editing;
+  $("editToggle").textContent = editing ? "Done editing" : "Edit list";
+  showDraft();
+  $("list").replaceChildren(...sorted().map(row));
+  if (!data.songs.length) {
+    $("list").append(el("li", { className: "empty", textContent: editing ? "No scores yet. Paste an embed code above to add one." : "No scores yet. Choose Edit list to add one." }));
+  }
+}
+
+function row(song) {
+  const id = embedId(song.src);
+  const name = el("span", { textContent: song.title });
+  const toggle = el("button", { className: "toggle" });
+  toggle.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 0l7 6-7 6z"/></svg>';
+  toggle.append(name);
+  const panel = el("div", { className: "panel", id: "panel-" + id });
+  toggle.setAttribute("aria-controls", panel.id);
+
+  // The player is created on open and removed on close, which also stops playback.
+  const sync = () => {
+    const isOpen = open.has(id);
+    toggle.setAttribute("aria-expanded", isOpen);
+    panel.hidden = !isOpen;
+    panel.replaceChildren();
+    if (!isOpen) return;
+    const frame = el("iframe", { src: song.src, title: song.title + " score player", allowFullscreen: true });
+    frame.allow = "autoplay; fullscreen";
+    const links = el("div", { className: "links" });
+    if (song.by) links.append(el("span", { textContent: "By " + song.by }));
+    if (song.link) links.append(el("a", { href: song.link, target: "_blank", rel: "noopener", textContent: "Open on MuseScore" }));
+    links.append(el("button", { className: "linkbtn", textContent: "Copy link to this score", onclick: () => copyLink(id) }));
+    panel.append(frame, links);
+  };
+  toggle.onclick = () => { open.has(id) ? open.delete(id) : open.add(id); sync(); };
+  sync();
+
+  const li = el("li", { id: "score-" + id }, toggle, panel);
+  if (editing) li.append(rowEditor(song, id, name));
+  return li;
+}
+
+function rowEditor(song, id, name) {
+  const input = el("input", { value: song.title, maxLength: 200 });
+  input.setAttribute("aria-label", "Title of " + song.title);
+  input.oninput = () => {
+    song.title = input.value.trim() || "Untitled score";
+    name.textContent = song.title;
+    changed();
+  };
+  const box = el("div", { className: "row-edit" }, input);
+  if (sort === "custom") {
+    const i = data.songs.indexOf(song);
+    for (const [step, sign, word] of [[-1, "↑", "up"], [1, "↓", "down"]]) {
+      const b = el("button", { className: "btn", textContent: sign, disabled: !data.songs[i + step] });
+      b.dataset.move = word;
+      b.setAttribute("aria-label", "Move " + song.title + " " + word);
+      b.onclick = () => {
+        data.songs.splice(i, 1);
+        data.songs.splice(i + step, 0, song);
+        changed(); render();
+        const again = document.querySelector("#score-" + id + " [data-move=" + word + "]");
+        (again.disabled ? document.querySelector("#score-" + id + " .toggle") : again).focus();
+      };
+      box.append(b);
+    }
+  }
+  const remove = el("button", { className: "btn danger", textContent: "Remove" });
+  remove.setAttribute("aria-label", "Remove " + song.title);
+  remove.onclick = () => {
+    const at = data.songs.indexOf(song);
+    data.songs.splice(at, 1);
+    open.delete(id);
+    changed(); render();
+    toast("Removed " + song.title, () => {
+      if (!data.songs.some(s => embedId(s.src) === id)) data.songs.splice(at, 0, song);
+      changed(); render();
+    });
+  };
+  box.append(remove);
+  return box;
+}
+
+async function copyLink(id) {
+  const url = location.href.split("#")[0] + "#" + id;
+  try { await navigator.clipboard.writeText(url); toast("Link copied"); }
+  catch { prompt("Copy this link:", url); }
+}
+
+let toastTimer;
+function toast(message, undo) {
+  const [msg, btn] = $("toast").children;
+  msg.textContent = message;
+  btn.hidden = !undo;
+  btn.onclick = () => { $("toast").hidden = true; undo(); };
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").hidden = true, undo ? 9000 : 5000);
+}
+
+function openFromHash() {
+  const id = location.hash.slice(1);
+  if (!data.songs.some(s => embedId(s.src) === id)) return;
+  open.add(id); render();
+  $("score-" + id).scrollIntoView({ block: "start" });
+}
+
+/* ---------- page controls ---------- */
+
+$("sort").onchange = e => { sort = e.target.value; store.set("sort", sort); render(); };
+$("editToggle").onclick = () => {
+  editing = !editing;
+  $("pageTitle").value = data.title;
+  render();
+  if (editing) { $("editor").scrollIntoView({ block: "center" }); $("embed").focus({ preventScroll: true }); }
+};
+$("pageTitle").oninput = e => {
+  data.title = e.target.value.trim() || STARTER.title;
+  $("heading").textContent = document.title = data.title;
+  changed();
+};
+$("addForm").onsubmit = e => {
+  e.preventDefault();
+  const found = parseEmbeds($("embed").value), err = $("addError");
+  const have = new Set(data.songs.map(s => embedId(s.src)));
+  const fresh = found.filter(s => { const id = embedId(s.src); return !have.has(id) && have.add(id); });
+  err.hidden = fresh.length > 0;
+  if (!fresh.length) {
+    err.textContent = found.length ? "Already in the list."
+      : "No MuseScore embed found. On the score's page choose Share, then Embed, and paste the whole code.";
+    return;
+  }
+  const now = Date.now();
+  fresh.forEach((s, i) => { s.added = now + i; data.songs.push(s); });
+  $("embed").value = "";
+  changed(); render();
+  const skipped = found.length - fresh.length;
+  toast("Added " + (fresh.length === 1 ? fresh[0].title : fresh.length + " scores") + (skipped ? ". Skipped " + skipped + " already in the list" : ""));
+};
+$("download").onclick = () => {
+  const url = URL.createObjectURL(new Blob([text(data)], { type: "application/json" }));
+  el("a", { href: url, download: "songs.json" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$("discard").onclick = () => {
+  if (!confirm("Discard your unpublished changes and go back to the published list?")) return;
+  store.del("draft"); draft = null;
+  data = structuredClone(live || clean(STARTER));
+  $("pageTitle").value = data.title;
+  render();
+};
+
+/* ---------- publishing to GitHub ---------- */
+
+function guessTarget() {
+  const saved = store.get("target");
+  if (saved) return saved;
+  const user = location.hostname.match(/^([\w-]+)\.github\.io$/)?.[1];
+  const parts = location.pathname.split("/").filter(p => p && !p.endsWith(".html"));
+  if (!user) return { repo: "", path: "songs.json" };
+  return { repo: user + "/" + (parts[0] || user + ".github.io"), path: [...parts.slice(1), "songs.json"].join("/") };
+}
+$("openPublish").onclick = () => {
+  const t = guessTarget();
+  $("repo").value = t.repo; $("path").value = t.path;
+  const kept = store.get("token");
+  $("token").value = kept || store.get("token", "sessionStorage") || "";
+  $("remember").checked = !!kept;
+  $("pubError").hidden = true;
+  $("publishDialog").showModal();
+};
+$("pubCancel").onclick = () => $("publishDialog").close();
+
+const encode = s => { let b = ""; for (const c of new TextEncoder().encode(s)) b += String.fromCharCode(c); return btoa(b); };
+const decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+
+$("publishForm").onsubmit = async e => {
+  e.preventDefault();
+  const repo = $("repo").value.trim(), path = $("path").value.trim().replace(/^\/+/, ""), token = $("token").value.trim();
+  const url = "https://api.github.com/repos/" + repo.split("/").map(encodeURIComponent).join("/") + "/contents/" + path.split("/").map(encodeURIComponent).join("/");
+  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+  const fail = m => { $("pubError").textContent = m; $("pubError").hidden = false; };
+  const explain = s => ({
+    401: "GitHub didn't accept that token. Check that it's complete and hasn't expired.",
+    403: "That token can't write to this repository. Set Contents to Read and write.",
+    404: "GitHub can't find that repository with this token. Check the name and which repositories the token covers.",
+    409: "The file changed while publishing. Try again."
+  })[s] || "GitHub returned an error (" + s + "). Try again in a moment.";
+
+  $("pubError").hidden = true;
+  $("pubGo").disabled = true; $("pubGo").textContent = "Publishing…";
+  try {
+    const sending = text(data);
+    const current = await fetch(url, { headers, cache: "no-store" });
+    let sha;
+    if (current.ok) {
+      const file = await current.json();
+      sha = file.sha;
+      let theirs = ""; try { theirs = text(clean(JSON.parse(decode(file.content)))); } catch {}
+      if (theirs !== draft?.base && theirs !== sending &&
+          !confirm("The published list was changed somewhere else since you started editing. Replace it with yours?")) return;
+    } else if (current.status !== 404) return fail(explain(current.status));
+
+    const put = await fetch(url, { method: "PUT", headers, body: JSON.stringify({ message: "Update score list", content: encode(sending), sha }) });
+    if (!put.ok) return fail(explain(put.status));
+
+    store.set("target", { repo, path });
+    store.set("token", token, "sessionStorage");
+    $("remember").checked ? store.set("token", token) : store.del("token");
+    // Kept briefly because GitHub Pages takes a minute or so to serve the new file.
+    live = JSON.parse(sending);
+    draft = { data, base: sending, publishedAt: Date.now() };
+    store.set("draft", draft);
+    $("publishDialog").close();
+    showDraft();
+    toast("Published. Visitors will see it in a minute or two.");
+  } catch {
+    fail("Couldn't reach GitHub. Check your connection and try again.");
+  } finally {
+    $("pubGo").disabled = false; $("pubGo").textContent = "Publish";
+  }
+};
+
+/* ---------- start ---------- */
+
+(async () => {
+  let problem = false;
+  if (location.protocol === "file:") live = clean(STARTER);
+  else try {
+    const r = await fetch("songs.json", { cache: "no-store" });
+    if (r.ok) live = clean(await r.json());
+    else if (r.status === 404) live = clean(STARTER);
+    else problem = true;
+  } catch { problem = true; }
+
+  draft = store.get("draft");
+  if (draft?.publishedAt && live && (text(live) === draft.base || Date.now() - draft.publishedAt > 600000)) {
+    store.del("draft"); draft = null;
+  }
+  data = draft ? clean(draft.data) : structuredClone(live || { title: STARTER.title, songs: [] });
+  render();
+  if (problem && !draft) toast("Couldn't load songs.json. Reload the page to try again.");
+  openFromHash();
+  addEventListener("hashchange", openFromHash);
+})();
+</script>
+</body>
+</html>
